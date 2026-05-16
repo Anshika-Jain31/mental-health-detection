@@ -227,7 +227,7 @@ export default function InsightsPage() {
                     type="category" 
                     axisLine={false} 
                     tickLine={false} 
-                    tick={{ fill: '#71717a', fontSize: 11, fontWeight: 900, textTransform: 'uppercase' }} 
+                    tick={{ fill: '#71717a', fontSize: 11, fontWeight: 900 }} 
                   />
                   <Tooltip 
                     contentStyle={{ borderRadius: '20px', border: 'none', boxShadow: '0 20px 40px rgba(0,0,0,0.1)', padding: '15px' }}

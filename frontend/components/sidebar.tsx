@@ -68,7 +68,7 @@ export function Sidebar() {
       }}>
         {/* Brand */}
         <Box sx={{ p: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Logo withText size={36} />
+          <Logo withText />
         </Box>
 
         {/* Navigation */}
