@@ -28,6 +28,8 @@ import {
 } from 'lucide-react'
 import { INSIGHTS_DATA } from '@/lib/static-data'
 import { insightsAPI, type InsightData } from '@/lib/api'
+import { useAppStore } from '@/lib/app-store'
+import { useRouter } from 'next/navigation'
 
 const EMOTION_COLORS: Record<string, string> = {
   joy:     '#fbbf24',
@@ -44,6 +46,8 @@ const EMOTION_COLORS: Record<string, string> = {
 export default function InsightsPage() {
   const [data, setData] = useState<InsightData | null>(null)
   const [loading, setLoading] = useState(true)
+  const router = useRouter()
+  const { moodEntries, assessmentResults, getWellnessScore } = useAppStore()
 
   useEffect(() => {
     async function fetchData() {
@@ -77,7 +81,12 @@ export default function InsightsPage() {
 
   const { weekly_summary, emotion_breakdown, recommendations, risk_assessment, mood_history } = data
 
-  const historyData = mood_history?.map(m => ({
+  // Merge live store mood entries with API data
+  const combinedMoodHistory = moodEntries.length > 0
+    ? moodEntries.slice(0, 14).reverse().map(e => ({ date: e.timestamp, score: e.score, emotion: e.mood }))
+    : mood_history ?? []
+
+  const historyData = combinedMoodHistory?.map((m: any) => ({
     date: new Date(m.date).toLocaleDateString('en', { weekday: 'short' }),
     score: m.score * 10
   }))
@@ -308,7 +317,9 @@ export default function InsightsPage() {
                 </div>
                 <h4 className="text-xs font-black text-primary uppercase tracking-[0.3em] mb-6">Neural Synthesis</h4>
                 <p className="text-lg font-black tracking-tight mb-8 leading-tight">"Vocal journaling has increased your clarity index by 14% this week."</p>
-                <button className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2 hover:translate-x-2 transition-transform">
+                <button 
+                  onClick={() => router.push('/journal')}
+                  className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2 hover:translate-x-2 transition-transform">
                    Optimize Workflow <ChevronRight size={14} />
                 </button>
              </div>

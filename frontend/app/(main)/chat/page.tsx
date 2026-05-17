@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { 
   Send, 
@@ -16,10 +16,17 @@ import {
   Zap,
   Brain,
   History,
-  Info
+  Info,
+  LayoutDashboard,
+  BookOpen,
+  X,
 } from 'lucide-react'
 import { streamChat, type ChatChunk } from '@/lib/api'
 import { AnimatedCompanion } from '@/components/animated-companion'
+import { useAppStore } from '@/lib/app-store'
+import { useAuthStore } from '@/lib/store'
+import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 interface Message {
   role: 'ai' | 'user'
@@ -65,11 +72,17 @@ const MessageBubble = ({ role, content, time, emotion }: Message) => {
 }
 
 export default function ChatPage() {
+  const router = useRouter()
+  const { user } = useAuthStore()
+  const { startChatSession, updateChatSession, chatSessions } = useAppStore()
+
   const [messages, setMessages] = useState<Message[]>([
-    { role: 'ai', content: "Welcome to MindfulAI. I'm your dedicated neural companion. How can I support your emotional architecture today?", time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
+    { role: 'ai', content: `Welcome to MindfulAI${user?.username ? `, ${user.username}` : ''}. I'm your dedicated neural companion. How can I support your emotional architecture today?`, time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) },
   ])
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
+  const [sessionId, setSessionId] = useState<string | null>(null)
+  const [showHistory, setShowHistory] = useState(false)
   const messagesEndRef = useRef<HTMLDivElement>(null)
 
   const scrollToBottom = () => {
@@ -79,6 +92,12 @@ export default function ChatPage() {
   useEffect(() => {
     scrollToBottom()
   }, [messages])
+
+  // Start a new chat session on mount
+  useEffect(() => {
+    const id = startChatSession()
+    setSessionId(id)
+  }, [])
 
   const handleSend = async () => {
     if (!input.trim() || isTyping) return
@@ -93,6 +112,12 @@ export default function ChatPage() {
     setInput('')
     setIsTyping(true)
 
+    // Update session message count
+    if (sessionId) {
+      const msgCount = messages.length + 1
+      updateChatSession(sessionId, { messageCount: msgCount, lastMessage: input })
+    }
+
     const aiMessage: Message = {
       role: 'ai',
       content: '',
@@ -101,9 +126,8 @@ export default function ChatPage() {
     setMessages(prev => [...prev, aiMessage])
 
     try {
-      const history = messages.map(m => ({ role: m.role, content: m.content }))
+      const history = messages.map(m => ({ role: m.role === 'ai' ? 'assistant' : 'user', content: m.content }))
       const stream = streamChat(input, history)
-      
       let fullContent = ''
       for await (const chunk of stream) {
         if (chunk.type === 'token' && chunk.content) {
@@ -127,12 +151,26 @@ export default function ChatPage() {
           })
         }
       }
+      // Update final message count
+      if (sessionId) {
+        updateChatSession(sessionId, { messageCount: messages.length + 2, lastMessage: fullContent.slice(0, 100) })
+      }
     } catch (err) {
       console.error(err)
+      setMessages(prev => {
+        const newMessages = [...prev]
+        const last = newMessages[newMessages.length - 1]
+        if (last && last.role === 'ai' && !last.content) {
+          last.content = "I'm having trouble connecting right now. Please try again in a moment."
+        }
+        return newMessages
+      })
     } finally {
       setIsTyping(false)
     }
   }
+
+  const recentSessions = chatSessions.slice(0, 5)
 
   return (
     <div className="h-[calc(100vh-40px)] flex overflow-hidden m-4 gap-6">
@@ -165,18 +203,59 @@ export default function ChatPage() {
           </div>
           <div className="flex items-center gap-3">
              <div className="hidden md:flex gap-1.5 mr-4">
-                <div className="p-2.5 glass rounded-xl border border-white/20 text-muted-foreground hover:text-primary transition-colors cursor-pointer">
+                <button 
+                  onClick={() => setShowHistory(!showHistory)}
+                  className={`p-2.5 glass rounded-xl border transition-colors cursor-pointer ${showHistory ? 'border-primary/30 text-primary' : 'border-white/20 text-muted-foreground hover:text-primary'}`}
+                >
                    <History size={18} />
-                </div>
-                <div className="p-2.5 glass rounded-xl border border-white/20 text-muted-foreground hover:text-primary transition-colors cursor-pointer">
-                   <Info size={18} />
-                </div>
+                </button>
+                <Link 
+                  href="/dashboard"
+                  className="p-2.5 glass rounded-xl border border-white/20 text-muted-foreground hover:text-primary transition-colors"
+                >
+                   <LayoutDashboard size={18} />
+                </Link>
+                <Link
+                  href="/journal"
+                  className="p-2.5 glass rounded-xl border border-white/20 text-muted-foreground hover:text-primary transition-colors"
+                >
+                  <BookOpen size={18} />
+                </Link>
              </div>
             <button className="p-3 hover:bg-black/5 rounded-2xl transition-all">
               <MoreHorizontal className="text-muted-foreground" size={24} />
             </button>
           </div>
         </div>
+
+        {/* Chat History Dropdown */}
+        <AnimatePresence>
+          {showHistory && recentSessions.length > 0 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              className="absolute top-[90px] right-10 z-50 w-80 bg-card border border-border rounded-3xl shadow-2xl p-6"
+            >
+              <div className="flex items-center justify-between mb-4">
+                <h4 className="font-black text-foreground text-sm">Recent Sessions</h4>
+                <button onClick={() => setShowHistory(false)}>
+                  <X size={16} className="text-muted-foreground" />
+                </button>
+              </div>
+              <div className="space-y-3">
+                {recentSessions.map((session) => (
+                  <div key={session.id} className="p-3 rounded-2xl bg-muted">
+                    <p className="text-xs font-bold text-foreground truncate">{session.lastMessage || 'New session'}</p>
+                    <p className="text-[10px] text-muted-foreground mt-1">
+                      {new Date(session.startedAt).toLocaleString()} · {session.messageCount} messages
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* Scrollable Messages Area */}
         <div className="flex-1 overflow-y-auto p-10 scroll-smooth no-scrollbar">
@@ -262,7 +341,8 @@ export default function ChatPage() {
             </div>
 
             <div className="w-full space-y-4">
-              <div className="p-6 glass border border-white/10 rounded-[2rem] text-left group hover:border-primary/30 transition-all cursor-pointer">
+              <div className="p-6 glass border border-white/10 rounded-[2rem] text-left group hover:border-primary/30 transition-all cursor-pointer"
+                onClick={() => router.push('/insights')}>
                 <div className="flex items-center gap-3 mb-3">
                   <div className="p-2 bg-primary/10 rounded-lg">
                     <Sparkles size={16} className="text-primary" />
@@ -273,7 +353,8 @@ export default function ChatPage() {
                 <p className="text-[10px] font-bold text-muted-foreground mt-1">Confidence Index: 92%</p>
               </div>
 
-              <div className="p-6 glass border border-white/10 rounded-[2rem] text-left group hover:border-emerald-500/30 transition-all cursor-pointer">
+              <div className="p-6 glass border border-white/10 rounded-[2rem] text-left group hover:border-emerald-500/30 transition-all cursor-pointer"
+                onClick={() => router.push('/dashboard')}>
                 <div className="flex items-center gap-3 mb-3">
                   <div className="p-2 bg-emerald-500/10 rounded-lg">
                     <Heart size={16} className="text-emerald-500" />
@@ -296,6 +377,12 @@ export default function ChatPage() {
                   <p className="text-xs font-bold text-muted-foreground leading-relaxed italic opacity-80">
                     "Your linguistic patterns display increased structural integrity. Continue with reflective journaling."
                   </p>
+                  <button
+                    onClick={() => router.push('/journal')}
+                    className="mt-4 text-[10px] font-black text-primary uppercase tracking-widest flex items-center gap-2 hover:translate-x-1 transition-transform"
+                  >
+                    Open Journal →
+                  </button>
                </div>
             </div>
          </div>

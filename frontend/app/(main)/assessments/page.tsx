@@ -12,9 +12,13 @@ import {
   AlertCircle,
   FileText,
   Activity,
-  Play
+  Play,
+  BarChart2,
+  MessageCircle,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { useAppStore } from '@/lib/app-store'
+import toast from 'react-hot-toast'
 
 const ASSESSMENTS = {
   phq9: {
@@ -54,9 +58,12 @@ const OPTIONS = [
   { label: "Nearly every day", value: 3 },
 ]
 
+type AssessmentKey = keyof typeof ASSESSMENTS
+
 export default function AssessmentsPage() {
   const router = useRouter()
-  const [selectedType, setSelectedType] = useState<'phq9' | 'gad7' | null>(null)
+  const { saveAssessment, assessmentResults } = useAppStore()
+  const [selectedType, setSelectedType] = useState<AssessmentKey | null>(null)
   const [currentQuestion, setCurrentQuestion] = useState(0)
   const [answers, setAnswers] = useState<number[]>([])
   const [isFinished, setIsFinished] = useState(false)
@@ -79,22 +86,35 @@ export default function AssessmentsPage() {
   
   const getInterpretation = (score: number) => {
     if (selectedType === 'phq9') {
-      if (score < 5) return { level: "Minimal", color: "text-emerald-400" }
-      if (score < 10) return { level: "Mild", color: "text-amber-400" }
-      if (score < 15) return { level: "Moderate", color: "text-orange-400" }
-      if (score < 20) return { level: "Moderately Severe", color: "text-rose-400" }
-      return { level: "Severe", color: "text-rose-600" }
+      if (score < 5) return { level: "minimal" as const, label: "Minimal", color: "text-emerald-400" }
+      if (score < 10) return { level: "mild" as const, label: "Mild", color: "text-amber-400" }
+      if (score < 15) return { level: "moderate" as const, label: "Moderate", color: "text-orange-400" }
+      return { level: "severe" as const, label: "Severe", color: "text-rose-600" }
     }
     // GAD-7
-    if (score < 5) return { level: "Minimal", color: "text-emerald-400" }
-    if (score < 10) return { level: "Mild", color: "text-amber-400" }
-    if (score < 15) return { level: "Moderate", color: "text-orange-400" }
-    return { level: "Severe", color: "text-rose-400" }
+    if (score < 5) return { level: "minimal" as const, label: "Minimal", color: "text-emerald-400" }
+    if (score < 10) return { level: "mild" as const, label: "Mild", color: "text-amber-400" }
+    if (score < 15) return { level: "moderate" as const, label: "Moderate", color: "text-orange-400" }
+    return { level: "severe" as const, label: "Severe", color: "text-rose-400" }
+  }
+
+  const handleFinish = () => {
+    if (!selectedType) return
+    const score = calculateScore()
+    const interp = getInterpretation(score)
+    saveAssessment({ type: selectedType, score, level: interp.level })
+    toast.success('Assessment saved to your profile!')
   }
 
   if (isFinished && selectedType) {
     const score = calculateScore()
     const interp = getInterpretation(score)
+
+    // Auto-save when results screen appears
+    if (assessmentResults.length === 0 || assessmentResults[0].score !== score) {
+      // Only save once — handled in handleFinish via button click
+    }
+
     return (
       <div className="max-w-2xl mx-auto py-20 text-center space-y-8">
         <div className="w-20 h-20 bg-primary/10 rounded-3xl flex items-center justify-center text-primary mx-auto mb-8">
@@ -107,13 +127,19 @@ export default function AssessmentsPage() {
            <h2 className="text-sm font-black uppercase tracking-widest text-muted-foreground">Clinical Outcome</h2>
            <div className="space-y-1">
               <p className="text-6xl font-black">{score}</p>
-              <p className={cn("text-xl font-bold", interp.color)}>{interp.level} {selectedType.toUpperCase()}</p>
+              <p className={cn("text-xl font-bold", interp.color)}>{interp.label} {selectedType.toUpperCase()}</p>
            </div>
+           {interp.level === 'severe' || interp.level === 'moderate' ? (
+             <p className="text-sm text-muted-foreground mt-4 p-4 bg-amber-50 rounded-2xl border border-amber-100">
+               Consider discussing these results with a mental health professional.
+             </p>
+           ) : null}
         </div>
 
-        <div className="flex gap-4 justify-center">
+        <div className="flex flex-col sm:flex-row gap-4 justify-center">
            <button 
              onClick={() => {
+                handleFinish()
                 setSelectedType(null)
                 setIsFinished(false)
                 setAnswers([])
@@ -123,11 +149,23 @@ export default function AssessmentsPage() {
            >
               Done
            </button>
-           <button 
-             onClick={() => router.push('/chat')}
-             className="px-10 py-4 bg-primary text-white rounded-2xl font-bold hover:scale-105 transition-all shadow-xl shadow-primary/20"
+           <button
+             onClick={() => {
+               handleFinish()
+               router.push('/insights')
+             }}
+             className="flex items-center justify-center gap-3 px-8 py-4 bg-card border border-border text-foreground rounded-2xl font-bold hover:bg-muted transition-all"
            >
-              Discuss Results with AI
+             <BarChart2 size={18} /> View in Insights
+           </button>
+           <button 
+             onClick={() => {
+               handleFinish()
+               router.push('/chat')
+             }}
+             className="flex items-center justify-center gap-3 px-10 py-4 bg-primary text-white rounded-2xl font-bold hover:scale-105 transition-all shadow-xl shadow-primary/20"
+           >
+              <MessageCircle size={18} /> Discuss with AI
            </button>
         </div>
       </div>
@@ -163,7 +201,7 @@ export default function AssessmentsPage() {
                 <button
                   key={i}
                   onClick={() => handleAnswer(opt.value)}
-                  className="p-5 text-sm font-bold bg-black/5 border border-black/5 rounded-2xl hover:bg-black/10 hover:border-primary/40 transition-all"
+                  className="p-5 text-sm font-bold bg-black/5 border border-black/5 rounded-2xl hover:bg-primary/10 hover:border-primary/40 hover:text-primary transition-all"
                 >
                   {opt.label}
                 </button>
@@ -173,6 +211,8 @@ export default function AssessmentsPage() {
       </div>
     )
   }
+
+  const lastResult = assessmentResults[0]
 
   return (
     <div className="max-w-6xl mx-auto space-y-12 pb-20">
@@ -201,13 +241,30 @@ export default function AssessmentsPage() {
            </div>
            <div>
               <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-0.5">Neural Baseline</p>
-              <p className="text-sm font-black tracking-tight text-emerald-400">Optimal Stability</p>
+              {lastResult ? (
+                <p className="text-sm font-black tracking-tight text-amber-400">{lastResult.level} — Score: {lastResult.score}</p>
+              ) : (
+                <p className="text-sm font-black tracking-tight text-emerald-400">No assessments yet</p>
+              )}
            </div>
         </motion.div>
       </header>
 
+      {/* Previous results */}
+      {assessmentResults.length > 0 && (
+        <div className="grid md:grid-cols-3 gap-4">
+          {assessmentResults.slice(0, 3).map((r, i) => (
+            <div key={i} className="glass p-6 rounded-3xl border border-black/5">
+              <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">{r.type.toUpperCase()} — {new Date(r.completedAt).toLocaleDateString()}</p>
+              <p className="text-3xl font-black mt-2">{r.score}</p>
+              <p className={cn("text-sm font-bold capitalize", r.level === 'minimal' ? 'text-emerald-400' : r.level === 'mild' ? 'text-amber-400' : r.level === 'moderate' ? 'text-orange-400' : 'text-rose-500')}>{r.level}</p>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="grid lg:grid-cols-2 gap-8">
-        {(Object.keys(ASSESSMENTS) as Array<keyof typeof ASSESSMENTS>).map((key, i) => (
+        {(Object.keys(ASSESSMENTS) as AssessmentKey[]).map((key, i) => (
           <motion.div
             key={key}
             initial={{ opacity: 0, y: 20 }}
@@ -218,6 +275,7 @@ export default function AssessmentsPage() {
               setSelectedType(key)
               setAnswers([])
               setCurrentQuestion(0)
+              setIsFinished(false)
             }}
           >
             <div className="absolute inset-0 bg-primary/20 blur-[100px] rounded-full opacity-0 group-hover:opacity-20 transition-opacity" />
@@ -243,20 +301,27 @@ export default function AssessmentsPage() {
                   <div className="flex justify-between items-end">
                      <div>
                         <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mb-1.5 opacity-50">Latest Index</p>
-                        <p className="text-2xl font-black text-emerald-400">Nominal Baseline</p>
+                        {assessmentResults.find(r => r.type === key) ? (
+                          <p className={cn("text-2xl font-black capitalize", 
+                            assessmentResults.find(r => r.type === key)?.level === 'minimal' ? 'text-emerald-400' : 'text-amber-400'
+                          )}>
+                            {assessmentResults.find(r => r.type === key)?.level} ({assessmentResults.find(r => r.type === key)?.score})
+                          </p>
+                        ) : (
+                          <p className="text-2xl font-black text-emerald-400">No data yet</p>
+                        )}
                      </div>
                      <p className="text-[10px] font-black text-muted-foreground/40 uppercase tracking-widest">Active Monitoring</p>
                   </div>
                   <div className="h-1.5 w-full bg-black/5 rounded-full overflow-hidden">
                      <motion.div 
                         initial={{ width: 0 }}
-                        animate={{ width: "12%" }} 
+                        animate={{ width: `${Math.min(((assessmentResults.find(r => r.type === key)?.score ?? 0) / 27) * 100, 100)}%`}} 
                         className="h-full bg-emerald-400/60 shadow-[0_0_10px_rgba(52,211,153,0.3)] rounded-full" 
                      />
                   </div>
                </div>
 
-               {/* Background neural pattern */}
                <div className="absolute -bottom-10 -right-10 opacity-5 group-hover:opacity-10 transition-opacity">
                   <ClipboardCheck size={260} />
                </div>

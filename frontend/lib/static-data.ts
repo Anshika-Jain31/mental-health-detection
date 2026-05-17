@@ -35,7 +35,7 @@ export const JOURNAL_ENTRIES = [
   { id: '2', content: 'Had a stressful morning but recovered well.', mood_tag: 'anxious', created_at: new Date(Date.now() - 86400000).toISOString() },
 ];
 
-export const DEMO_USER = { email: 'demo@mindful.ai', username: 'demo_user', id: '1', name: 'Demo User' };
+export const DEMO_USER = { user_id: '1', email: 'demo@mindful.ai', username: 'demo_user', full_name: 'Demo User' };
 export const DEMO_TOKEN = 'demo_token_123';
 export const DEMO_AUTH_RESPONSE = {
   access_token: DEMO_TOKEN,

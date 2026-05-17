@@ -13,7 +13,8 @@ export default function MainLayout({
   return (
     <Box sx={{ display: 'flex', minHeight: '100vh', bgcolor: 'background.default' }}>
       <Sidebar />
-      <CrisisGuard riskLevel="LOW" />
+      {/* CrisisGuard reads risk level dynamically from app-store */}
+      <CrisisGuard />
       <Box 
         component="main" 
         sx={{ 

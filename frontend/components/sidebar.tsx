@@ -17,9 +17,10 @@ import {
   Psychology as PsychologyIcon,
   SportsEsports as GamesIcon,
   Shield as SafetyIcon,
-  Place as MapIcon
+  Place as MapIcon,
+  TrackChanges as MoodIcon,
 } from '@mui/icons-material'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useAuthStore } from '@/lib/store'
 import { motion } from 'framer-motion'
@@ -28,20 +29,31 @@ import { Logo } from "./ui/logo"
 import { ThemeToggle } from "./theme-toggle"
 
 const NAV_ITEMS = [
-  { label: 'Dashboard', icon: <DashboardIcon fontSize="small" />, path: '/dashboard' },
-  { label: 'AI Therapist', icon: <ChatIcon fontSize="small" />, path: '/chat' },
-  { label: 'Journal', icon: <JournalIcon fontSize="small" />, path: '/journal' },
-  { label: 'Insights', icon: <InsightsIcon fontSize="small" />, path: '/insights' },
-  { label: 'Multimodal', icon: <MultimodalIcon fontSize="small" />, path: '/multimodal' },
-  { label: 'Assessments', icon: <PsychologyIcon fontSize="small" />, path: '/assessments' },
-  { label: 'Games', icon: <GamesIcon fontSize="small" />, path: '/games' },
-  { label: 'Resilience', icon: <SafetyIcon fontSize="small" />, path: '/resilience' },
-  { label: 'Nearby', icon: <MapIcon fontSize="small" />, path: '/nearby' },
+  { label: 'Dashboard',   icon: <DashboardIcon fontSize="small" />, path: '/dashboard' },
+  { label: 'AI Therapist',icon: <ChatIcon fontSize="small" />,      path: '/chat' },
+  { label: 'Mood Log',    icon: <MoodIcon fontSize="small" />,      path: '/mood' },
+  { label: 'Journal',     icon: <JournalIcon fontSize="small" />,   path: '/journal' },
+  { label: 'Insights',    icon: <InsightsIcon fontSize="small" />,  path: '/insights' },
+  { label: 'Multimodal',  icon: <MultimodalIcon fontSize="small" />,path: '/multimodal' },
+  { label: 'Assessments', icon: <PsychologyIcon fontSize="small" />,path: '/assessments' },
+  { label: 'Games',       icon: <GamesIcon fontSize="small" />,     path: '/games' },
+  { label: 'Resilience',  icon: <SafetyIcon fontSize="small" />,    path: '/resilience' },
+  { label: 'Nearby',      icon: <MapIcon fontSize="small" />,       path: '/nearby' },
 ]
 
 export function Sidebar() {
   const pathname = usePathname()
+  const router = useRouter()
   const { user, logout } = useAuthStore()
+
+  const handleLogout = () => {
+    logout()
+    router.push('/auth')
+  }
+
+  const handleSettings = () => {
+    router.push('/settings')
+  }
 
   return (
     <Box sx={{ 
@@ -68,14 +80,16 @@ export function Sidebar() {
       }}>
         {/* Brand */}
         <Box sx={{ p: 4, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          <Logo withText />
+          <Link href="/dashboard" style={{ textDecoration: 'none' }}>
+            <Logo withText />
+          </Link>
         </Box>
 
         {/* Navigation */}
         <Box sx={{ flex: 1, px: 2, mt: 2, overflowY: 'auto', '&::-webkit-scrollbar': { display: 'none' } }}>
           <List sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
             {NAV_ITEMS.map((item) => {
-              const isActive = pathname === item.path
+              const isActive = pathname === item.path || pathname.startsWith(item.path + '/')
               return (
                 <ListItem key={item.path} disablePadding>
                   <ListItemButton 
@@ -161,15 +175,15 @@ export function Sidebar() {
                   color: 'white'
                 }}
               >
-                {user?.username?.[0]?.toUpperCase()}
+                {user?.username?.[0]?.toUpperCase() ?? 'U'}
               </Avatar>
             </Badge>
             <Box sx={{ flex: 1, minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: 800, fontSize: '0.8rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                {user?.username || 'Guest User'}
+                {user?.username ?? 'Guest User'}
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontSize: '0.7rem', fontWeight: 600 }}>
-                {user?.role || 'Premium Access'}
+                {user?.role ?? 'Premium Access'}
               </Typography>
             </Box>
             <ThemeToggle />
@@ -177,14 +191,23 @@ export function Sidebar() {
 
           <Box sx={{ display: 'flex', mt: 1, gap: 1 }}>
             <Tooltip title="Settings">
-              <IconButton size="small" sx={{ flex: 1, borderRadius: 4, bgcolor: (theme) => alpha(theme.palette.text.primary, 0.03) }}>
+              <IconButton 
+                size="small" 
+                onClick={handleSettings}
+                sx={{ 
+                  flex: 1, 
+                  borderRadius: 4, 
+                  bgcolor: (theme) => alpha(theme.palette.text.primary, 0.03),
+                  color: pathname === '/settings' ? '#7C3AED' : 'inherit'
+                }}
+              >
                 <SettingsIcon fontSize="inherit" />
               </IconButton>
             </Tooltip>
             <Tooltip title="Log Out">
               <IconButton 
                 size="small" 
-                onClick={logout}
+                onClick={handleLogout}
                 sx={{ 
                   flex: 1, 
                   borderRadius: 4, 

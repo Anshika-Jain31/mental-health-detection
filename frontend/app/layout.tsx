@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 import { MUIProvider } from "@/components/providers/mui-provider";
 import { ThemeProvider } from "next-themes";
 import { NeuralBackground } from "@/components/ui/neural-background";
+import { Toaster } from "react-hot-toast";
 
 export default function RootLayout({
   children,
@@ -37,6 +38,23 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="light">
           <MUIProvider>
             {children}
+            <Toaster
+              position="bottom-right"
+              toastOptions={{
+                style: {
+                  borderRadius: '16px',
+                  fontWeight: 700,
+                  fontSize: '14px',
+                  background: '#fff',
+                  color: '#09090B',
+                  boxShadow: '0 10px 40px rgba(0,0,0,0.12)',
+                  border: '1px solid rgba(0,0,0,0.06)',
+                },
+                success: {
+                  iconTheme: { primary: '#7C3AED', secondary: '#fff' },
+                },
+              }}
+            />
           </MUIProvider>
         </ThemeProvider>
       </body>
